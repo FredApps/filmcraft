@@ -1,24 +1,29 @@
-name: SonarCloud
-
+name: Film PSD row integration diagnostic
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened]
-
+  workflow_dispatch:
 permissions:
   contents: read
-
 concurrency:
-  group: sonarcloud-${{ github.ref }}
-  # A push to main is the run that publishes coverage; superseded runs there would never finish.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
+  group: film-psd-rows-dc6-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  sonarcloud:
-    # Tracked at @main so org-wide CI improvements propagate without PR churn.
-    uses: storytold/craft-common-actions/.github/workflows/sonarcloud.yml@main
+  media:
+    if: github.repository == 'FredApps/filmcraft' && github.ref == 'refs/heads/diag/film-psd-rows-dc6'
+    uses: storytold/craft-common-actions/.github/workflows/gate.yml@ecb64b2acb8731f0e2eb8f55fd2f45424bef75d0
     with:
-      # Match the font revision used by the regular gate and release builds.
-      fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
-    secrets: inherit
+      os: '["windows-latest"]'
+      select-os: '[]'
+      timeout-minutes: 20
+      gate-timeout-minutes: 18
+      tools: ''
+      targets: ''
+      craft-fonts-ref: ''
+      require-craft-fonts: false
+      cache-name: film-psd-rows-media
+      command: |
+        git fetch --no-tags origin f9e2f117edb010f55de7d994ed7315e565c8d7d8
+        git diff --exit-code f9e2f117edb010f55de7d994ed7315e565c8d7d8 HEAD -- . ':(exclude).github/workflows/sonarcloud.yml'
+        echo 'Diagnostic combination only: proposed dependency pin plus PSD consumer. Not merged Film source or full workspace certification.'
+        cargo fmt -p filmcraft-media -- --check
+        cargo test --locked -p filmcraft-media --lib
+        cargo clippy --locked -p filmcraft-media --all-targets -- -D warnings
